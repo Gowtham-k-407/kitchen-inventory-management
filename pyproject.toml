@@ -1,0 +1,42 @@
+[project]
+name = "kim-workspace"
+version = "0.1.0"
+description = "Kitchen Inventory Management (KIM) multi-tenant SaaS microservices platform"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "shared/api-contracts",
+    "shared/common-utilities",
+    "gateway",
+    "services/identity-service",
+    "services/inventory-service",
+    "services/recipe-service",
+]
+
+[tool.uv.sources]
+kim-contracts = { workspace = true }
+kim-common = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = [
+    "shared/common-utilities/tests",
+    "gateway/tests",
+    "services/identity-service/tests",
+    "services/inventory-service/tests",
+    "services/recipe-service/tests",
+]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
