@@ -3,23 +3,30 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../App'
+import { ToastProvider } from '../components/ui/ToastProvider'
 import { AuthProvider } from '../context/AuthContext'
 
-describe('KIM Frontend Role & Business-Size Adaptive UI', () => {
+function renderAt(path) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <ToastProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ToastProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('KIM Redesigned Frontend — Role, Business-Size & UI Verification', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.restoreAllMocks()
   })
 
-  it('renders landing page and registration business model options including pushcart', async () => {
+  it('renders redesigned landing page and business registration options including pushcart', async () => {
     const user = userEvent.setup()
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
+    renderAt('/')
 
     expect(screen.getByText(/Smart kitchen inventory from a single pushcart/i)).toBeInTheDocument()
     await user.click(screen.getByText(/Register Business/i))
@@ -28,13 +35,13 @@ describe('KIM Frontend Role & Business-Size Adaptive UI', () => {
     expect(screen.getByRole('option', { name: 'Multi-Branch Restaurant Chain' })).toBeInTheDocument()
   })
 
-  it('shows simplified UI without branch management for a single pushcart tenant', async () => {
+  it('renders simplified stall overview without branch management for a single pushcart tenant', async () => {
     localStorage.setItem(
       'kim_session_v1',
       JSON.stringify({
         accessToken: 'fake-token',
         refreshToken: 'fake-refresh',
-        user: { id: 'u1', email: 'cart@kim.test', full_name: 'Cart Owner', is_platform_admin: false },
+        user: { id: 'u1', email: 'cart@kim-demo.com', full_name: 'Cart Owner', is_platform_admin: false },
         tenants: [
           {
             id: 't1',
@@ -57,27 +64,21 @@ describe('KIM Frontend Role & Business-Size Adaptive UI', () => {
       text: async () => '[]',
     })
 
-    render(
-      <MemoryRouter initialEntries={['/app']}>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
+    renderAt('/app')
 
-    expect(await screen.findByText(/My Stall Overview/i)).toBeInTheDocument()
-    expect(screen.getByText(/Quick Stock & Usage/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Street Spice Cart — Stall Overview/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Quick Stock & Usage/i).length).toBeGreaterThan(0)
     expect(screen.queryByText(/^Locations$/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/^Team & Roles$/i)).not.toBeInTheDocument()
   })
 
-  it('hides management links for Cook role while keeping recipe and consumption navigation', async () => {
+  it('renders kitchen prep dashboard for Cook role and hides management links', async () => {
     localStorage.setItem(
       'kim_session_v1',
       JSON.stringify({
         accessToken: 'fake-token',
         refreshToken: 'fake-refresh',
-        user: { id: 'u2', email: 'cook@kim.test', full_name: 'Line Cook', is_platform_admin: false },
+        user: { id: 'u2', email: 'cook@kim-demo.com', full_name: 'Line Cook', is_platform_admin: false },
         tenants: [
           {
             id: 't2',
@@ -103,16 +104,61 @@ describe('KIM Frontend Role & Business-Size Adaptive UI', () => {
       text: async () => '[]',
     })
 
-    render(
-      <MemoryRouter initialEntries={['/app']}>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
+    renderAt('/app')
 
-    expect(await screen.findByText(/Dishes & Recipes/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Kitchen Prep Overview/i)).toBeInTheDocument()
+    expect(screen.getByText(/Dishes & Recipes/i)).toBeInTheDocument()
     expect(screen.queryByText(/Team & Roles/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Vendors/i)).not.toBeInTheDocument()
+  })
+
+  it('renders Business Owner dashboard with valuation & branch context and Settings route', async () => {
+    localStorage.setItem(
+      'kim_session_v1',
+      JSON.stringify({
+        accessToken: 'fake-token',
+        refreshToken: 'fake-refresh',
+        user: { id: 'u3', email: 'owner@kim-demo.com', full_name: 'Chain Owner', is_platform_admin: false },
+        tenants: [
+          {
+            id: 't3',
+            business_name: 'Royal Spice Chain',
+            business_type: 'CHAIN',
+            status: 'ACTIVE',
+            locations: [
+              { id: 'l1', location_name: 'Branch 1', location_type: 'RESTAURANT' },
+              { id: 'l2', location_name: 'Branch 2', location_type: 'CLOUD_KITCHEN' },
+            ],
+          },
+        ],
+        activeTenantId: 't3',
+        activeLocationId: 'l1',
+        permissionsByTenant: {
+          t3: [
+            'tenant.update',
+            'location.manage',
+            'roles.manage',
+            'inventory.read',
+            'inventory.create',
+            'billing.import',
+            'expiry.read',
+            'promotion.read',
+            'procurement.read',
+            'forecast.read',
+          ],
+        },
+      }),
+    )
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => '[]',
+    })
+
+    renderAt('/app')
+    expect(await screen.findByText(/Business Operations Overview/i)).toBeInTheDocument()
+    expect(screen.getByText(/Usable Stock Valuation/i)).toBeInTheDocument()
+    expect(screen.getByText(/Settings/i)).toBeInTheDocument()
   })
 })

@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, Col, Form, Row, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Card, Col, Form, Row } from 'react-bootstrap'
+import { MapPin, Shield, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { DataTable } from '../components/ui/DataTable'
+import { ConfirmDialog, LoadingSkeleton, PageHeader, StatusBadge } from '../components/ui/Primitives'
+import { useToast } from '../components/ui/ToastProvider'
 
 export function TeamRolesPage() {
   const { activeTenant, hasPermission } = useAuth()
+  const { addToast } = useToast()
   const [members, setMembers] = useState([])
   const [roles, setRoles] = useState([])
   const [permissions, setPermissions] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
+  const [loading, setLoading] = useState(true)
   const [invite, setInvite] = useState({ email: '', role_id: '', scope_type: 'LOCATION', location_ids: [] })
   const [customRole, setCustomRole] = useState({ name: '', scope_type: 'LOCATION', permission_codes: [] })
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const loadData = useCallback(async () => {
     if (!activeTenant) return
+    setLoading(true)
     try {
       const [mData, rData, pData, aData] = await Promise.all([
         apiRequest(`/api/v1/tenants/${activeTenant.id}/members`).catch(() => []),
@@ -40,6 +46,8 @@ export function TeamRolesPage() {
       }
     } catch (err) {
       setError(err.message)
+    } finally {
+      setLoading(false)
     }
   }, [activeTenant, hasPermission, invite.role_id])
 
@@ -50,7 +58,6 @@ export function TeamRolesPage() {
   const handleInvite = async (e) => {
     e.preventDefault()
     setError('')
-    setSuccess('')
     try {
       const selectedRole = roles.find((r) => r.id === invite.role_id)
       const res = await apiRequest(`/api/v1/tenants/${activeTenant.id}/invitations`, {
@@ -62,9 +69,9 @@ export function TeamRolesPage() {
           location_ids: selectedRole?.scope_type === 'LOCATION' ? invite.location_ids : [],
         },
       })
-      setSuccess(
+      addToast(
         `Invitation created for ${res.email}.` +
-          (res.invitation_token ? ` Share dev token: ${res.invitation_token}` : ''),
+          (res.invitation_token ? ` Dev token: ${res.invitation_token}` : ''),
       )
       setInvite((i) => ({ ...i, email: '' }))
     } catch (err) {
@@ -81,7 +88,7 @@ export function TeamRolesPage() {
         body: customRole,
       })
       setCustomRole({ name: '', scope_type: 'LOCATION', permission_codes: [] })
-      setSuccess('Custom role created.')
+      addToast('Custom role created.')
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -99,32 +106,35 @@ export function TeamRolesPage() {
 
   return (
     <div>
-      <h3 className="fw-bold mb-3">Team, Dynamic Roles & Audit Logs</h3>
+      <PageHeader
+        title="Team, Dynamic Roles & Audit Trail"
+        subtitle="Invite staff, assign location-scoped roles, build custom permission sets, and review security events."
+      />
       {error && <Alert variant="danger">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
 
       <Row className="g-3 mb-4">
         {hasPermission('users.manage') && (
           <Col lg={5}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">Invite Team Member</h6>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <UserPlus size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">Invite Team Member</h6>
+              </div>
               <Form onSubmit={handleInvite}>
                 <Form.Group className="mb-2">
-                  <Form.Label className="small">Email</Form.Label>
+                  <Form.Label className="small fw-medium">Email</Form.Label>
                   <Form.Control type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
                 </Form.Group>
                 <Form.Group className="mb-2">
-                  <Form.Label className="small">Role</Form.Label>
+                  <Form.Label className="small fw-medium">Role</Form.Label>
                   <Form.Select value={invite.role_id} onChange={(e) => setInvite({ ...invite, role_id: e.target.value })}>
                     {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({r.scope_type})
-                      </option>
+                      <option key={r.id} value={r.id}>{r.name} ({r.scope_type})</option>
                     ))}
                   </Form.Select>
                 </Form.Group>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small">Location (for location-scoped roles)</Form.Label>
+                  <Form.Label className="small fw-medium">Location (for location-scoped roles)</Form.Label>
                   <Form.Select
                     value={invite.location_ids[0] || ''}
                     onChange={(e) => setInvite({ ...invite, location_ids: e.target.value ? [e.target.value] : [] })}
@@ -142,13 +152,14 @@ export function TeamRolesPage() {
 
         {hasPermission('roles.manage') && (
           <Col lg={7}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">Create Custom Role</h6>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <Shield size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">Create Custom Role</h6>
+              </div>
               <Form onSubmit={handleCreateCustomRole}>
                 <Row className="g-2 mb-2">
-                  <Col md={7}>
-                    <Form.Control required placeholder="Role Name (e.g. ShiftSupervisor)" value={customRole.name} onChange={(e) => setCustomRole({ ...customRole, name: e.target.value })} />
-                  </Col>
+                  <Col md={7}><Form.Control required placeholder="Role Name (e.g. ShiftSupervisor)" value={customRole.name} onChange={(e) => setCustomRole({ ...customRole, name: e.target.value })} /></Col>
                   <Col md={5}>
                     <Form.Select value={customRole.scope_type} onChange={(e) => setCustomRole({ ...customRole, scope_type: e.target.value })}>
                       <option value="LOCATION">LOCATION Scope</option>
@@ -156,7 +167,7 @@ export function TeamRolesPage() {
                     </Form.Select>
                   </Col>
                 </Row>
-                <div className="border rounded p-2 mb-2" style={{ maxHeight: 140, overflowY: 'auto' }}>
+                <div className="border rounded p-2 mb-3 bg-light" style={{ maxHeight: 150, overflowY: 'auto' }}>
                   <Row>
                     {permissions
                       .filter((p) => p.allowed_scopes.includes(customRole.scope_type))
@@ -180,39 +191,48 @@ export function TeamRolesPage() {
         )}
       </Row>
 
-      <Card className="kim-stat-card p-3 bg-white mb-3">
-        <h6 className="fw-bold">Business Members</h6>
-        <Table size="sm" responsive className="mb-0">
-          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Roles</th></tr></thead>
-          <tbody>
-            {members.map((m) => (
-              <tr key={m.user_id}>
-                <td>{m.full_name}</td>
-                <td>{m.email}</td>
-                <td><Badge bg={m.membership_status === 'ACTIVE' ? 'success' : 'secondary'}>{m.membership_status}</Badge></td>
-                <td>{m.roles.map((r) => `${r.role_name} (${r.scope_type})`).join(', ')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </Card>
+      {loading ? (
+        <LoadingSkeleton />
+      ) : (
+        <>
+          <Card className="kim-card p-3 mb-4">
+            <div className="d-flex align-items-center gap-2 mb-3">
+              <Users size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+              <h6 className="fw-bold mb-0">Business Members</h6>
+            </div>
+            <DataTable
+              columns={[
+                { key: 'full_name', label: 'Name', render: (m) => <span className="fw-medium">{m.full_name}</span> },
+                { key: 'email', label: 'Email' },
+                { key: 'membership_status', label: 'Status', render: (m) => <StatusBadge status={m.membership_status} /> },
+                {
+                  key: 'roles',
+                  label: 'Assigned Roles',
+                  render: (m) => m.roles.map((r) => `${r.role_name} (${r.scope_type})`).join(', ') || '—',
+                },
+              ]}
+              data={members}
+              searchKeys={['full_name', 'email']}
+              searchPlaceholder="Search members..."
+            />
+          </Card>
 
-      {auditLogs.length > 0 && (
-        <Card className="kim-stat-card p-3 bg-white">
-          <h6 className="fw-bold">Security Audit Trail</h6>
-          <Table size="sm" responsive className="mb-0">
-            <thead><tr><th>Time</th><th>Action</th><th>Target</th></tr></thead>
-            <tbody>
-              {auditLogs.slice(0, 15).map((a) => (
-                <tr key={a.id}>
-                  <td className="small text-muted">{new Date(a.created_at).toLocaleString()}</td>
-                  <td><Badge bg="dark">{a.action}</Badge></td>
-                  <td className="small">{a.target_type} ({a.target_id})</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
+          {auditLogs.length > 0 && (
+            <Card className="kim-card p-3">
+              <h6 className="fw-bold mb-3">Security Audit Trail</h6>
+              <DataTable
+                columns={[
+                  { key: 'created_at', label: 'Time', render: (a) => <span className="small text-muted">{new Date(a.created_at).toLocaleString()}</span> },
+                  { key: 'action', label: 'Action', render: (a) => <Badge bg="dark">{a.action}</Badge> },
+                  { key: 'target', label: 'Target', render: (a) => <span className="small">{a.target_type} ({a.target_id})</span> },
+                ]}
+                data={auditLogs}
+                searchKeys={['action', 'target_type']}
+                pageSize={8}
+              />
+            </Card>
+          )}
+        </>
       )}
     </div>
   )
@@ -220,9 +240,9 @@ export function TeamRolesPage() {
 
 export function LocationsPage() {
   const { activeTenant, refreshProfile } = useAuth()
+  const { addToast } = useToast()
   const [form, setForm] = useState({ location_name: '', location_type: 'RESTAURANT', address: '' })
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -230,7 +250,7 @@ export function LocationsPage() {
     try {
       await apiRequest(`/api/v1/tenants/${activeTenant.id}/locations`, { method: 'POST', body: form })
       setForm({ location_name: '', location_type: 'RESTAURANT', address: '' })
-      setSuccess('New operating location added.')
+      addToast('New operating location added.')
       await refreshProfile()
     } catch (err) {
       setError(err.message)
@@ -239,21 +259,26 @@ export function LocationsPage() {
 
   return (
     <div>
-      <h3 className="fw-bold mb-3">Locations & Branches</h3>
+      <PageHeader
+        title="Locations & Branches"
+        subtitle="Configure restaurants, cloud kitchens, and mobile outlets under your business tenant."
+      />
       {error && <Alert variant="danger">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
 
       <Row className="g-3">
         <Col md={5}>
-          <Card className="kim-stat-card p-3 bg-white">
-            <h6 className="fw-bold">Add Location</h6>
+          <Card className="kim-card p-3">
+            <div className="d-flex align-items-center gap-2 mb-3">
+              <MapPin size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+              <h6 className="fw-bold mb-0">Add Location</h6>
+            </div>
             <Form onSubmit={handleCreate}>
               <Form.Group className="mb-2">
-                <Form.Label className="small">Location Name</Form.Label>
+                <Form.Label className="small fw-medium">Location Name</Form.Label>
                 <Form.Control required value={form.location_name} onChange={(e) => setForm({ ...form, location_name: e.target.value })} />
               </Form.Group>
               <Form.Group className="mb-2">
-                <Form.Label className="small">Location Type</Form.Label>
+                <Form.Label className="small fw-medium">Location Type</Form.Label>
                 <Form.Select value={form.location_type} onChange={(e) => setForm({ ...form, location_type: e.target.value })}>
                   <option value="RESTAURANT">Restaurant Branch</option>
                   <option value="CLOUD_KITCHEN">Cloud Kitchen</option>
@@ -263,7 +288,7 @@ export function LocationsPage() {
                 </Form.Select>
               </Form.Group>
               <Form.Group className="mb-3">
-                <Form.Label className="small">Address</Form.Label>
+                <Form.Label className="small fw-medium">Address</Form.Label>
                 <Form.Control value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
               </Form.Group>
               <Button type="submit" size="sm">Create Location</Button>
@@ -271,20 +296,25 @@ export function LocationsPage() {
           </Card>
         </Col>
         <Col md={7}>
-          <Card className="kim-stat-card p-3 bg-white">
-            <h6 className="fw-bold">Registered Locations</h6>
-            <Table size="sm" responsive className="mb-0">
-              <thead><tr><th>Name</th><th>Type</th><th>Status</th></tr></thead>
-              <tbody>
-                {(activeTenant?.locations || []).map((l) => (
-                  <tr key={l.id}>
-                    <td className="fw-semibold">{l.location_name} {l.is_primary && <Badge bg="primary">Primary</Badge>}</td>
-                    <td>{l.location_type}</td>
-                    <td><Badge bg="success">{l.status}</Badge></td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
+          <Card className="kim-card p-3">
+            <h6 className="fw-bold mb-3">Registered Locations</h6>
+            <DataTable
+              columns={[
+                {
+                  key: 'location_name',
+                  label: 'Location',
+                  render: (l) => (
+                    <span className="fw-semibold">
+                      {l.location_name} {l.is_primary && <Badge bg="success" className="ms-1">Primary</Badge>}
+                    </span>
+                  ),
+                },
+                { key: 'location_type', label: 'Type', render: (l) => l.location_type.replace(/_/g, ' ') },
+                { key: 'status', label: 'Status', render: (l) => <StatusBadge status={l.status} /> },
+              ]}
+              data={activeTenant?.locations || []}
+              searchKeys={['location_name', 'location_type']}
+            />
           </Card>
         </Col>
       </Row>
@@ -293,15 +323,21 @@ export function LocationsPage() {
 }
 
 export function PlatformAdminPage() {
+  const { addToast } = useToast()
   const [tenants, setTenants] = useState([])
+  const [targetTenant, setTargetTenant] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const loadTenants = async () => {
+    setLoading(true)
     try {
       const data = await apiRequest('/api/v1/platform/tenants', { omitLocation: true })
       setTenants(data)
     } catch (err) {
       setError(err.message)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -309,36 +345,75 @@ export function PlatformAdminPage() {
     loadTenants()
   }, [])
 
-  const toggleStatus = async (t) => {
-    const next = t.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
-    await apiRequest(`/api/v1/platform/tenants/${t.id}/status`, { method: 'PATCH', body: { status: next } })
+  const confirmToggleStatus = async () => {
+    if (!targetTenant) return
+    const next = targetTenant.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+    await apiRequest(`/api/v1/platform/tenants/${targetTenant.id}/status`, {
+      method: 'PATCH',
+      body: { status: next },
+      omitLocation: true,
+    })
+    addToast(`Tenant ${targetTenant.business_name} set to ${next}.`, 'info')
+    setTargetTenant(null)
     await loadTenants()
   }
 
   return (
     <div>
-      <h3 className="fw-bold mb-3">Platform Administration</h3>
+      <PageHeader
+        title="Platform Administration"
+        subtitle="Manage registered businesses, tenant status, and platform-wide oversight."
+        badge="PLATFORM_ADMIN"
+      />
       {error && <Alert variant="danger">{error}</Alert>}
-      <Card className="kim-stat-card p-3 bg-white">
-        <Table size="sm" responsive className="mb-0">
-          <thead><tr><th>Business</th><th>Type</th><th>Locations</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>
-            {tenants.map((t) => (
-              <tr key={t.id}>
-                <td className="fw-semibold">{t.business_name}</td>
-                <td>{t.business_type}</td>
-                <td>{t.locations?.length || 0}</td>
-                <td><Badge bg={t.status === 'ACTIVE' ? 'success' : 'danger'}>{t.status}</Badge></td>
-                <td>
-                  <Button size="sm" variant="outline-secondary" onClick={() => toggleStatus(t)}>
+      <Card className="kim-card p-3">
+        <div className="d-flex align-items-center gap-2 mb-3">
+          <ShieldCheck size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+          <h6 className="fw-bold mb-0">Registered Tenants</h6>
+        </div>
+        {loading ? (
+          <LoadingSkeleton />
+        ) : (
+          <DataTable
+            columns={[
+              { key: 'business_name', label: 'Business', render: (t) => <span className="fw-semibold">{t.business_name}</span> },
+              { key: 'business_type', label: 'Type', render: (t) => t.business_type.replace(/_/g, ' ') },
+              { key: 'locations', label: 'Locations', className: 'tabular-nums', render: (t) => t.locations?.length || 0 },
+              { key: 'status', label: 'Status', render: (t) => <StatusBadge status={t.status} /> },
+              {
+                key: 'actions',
+                label: 'Action',
+                render: (t) => (
+                  <Button
+                    size="sm"
+                    variant={t.status === 'ACTIVE' ? 'outline-danger' : 'outline-success'}
+                    onClick={() => setTargetTenant(t)}
+                  >
                     {t.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
                   </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+                ),
+              },
+            ]}
+            data={tenants}
+            searchKeys={['business_name', 'business_type', 'status']}
+            searchPlaceholder="Search tenants..."
+          />
+        )}
       </Card>
+
+      <ConfirmDialog
+        show={Boolean(targetTenant)}
+        title={targetTenant?.status === 'ACTIVE' ? 'Suspend Tenant' : 'Activate Tenant'}
+        message={
+          targetTenant
+            ? `Are you sure you want to ${targetTenant.status === 'ACTIVE' ? 'suspend' : 'activate'} "${targetTenant.business_name}"?`
+            : ''
+        }
+        confirmLabel={targetTenant?.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+        confirmVariant={targetTenant?.status === 'ACTIVE' ? 'danger' : 'primary'}
+        onConfirm={confirmToggleStatus}
+        onCancel={() => setTargetTenant(null)}
+      />
     </div>
   )
 }

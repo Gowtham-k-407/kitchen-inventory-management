@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { ToastProvider } from './components/ui/ToastProvider'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import {
   AcceptInvitePage,
@@ -14,6 +15,7 @@ import { InventoryPage } from './pages/InventoryPage'
 import { LandingPage } from './pages/LandingPage'
 import { RecipesPage } from './pages/RecipesPage'
 import { SalesPage } from './pages/SalesPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { LocationsPage, PlatformAdminPage, TeamRolesPage } from './pages/TeamLocationsPage'
 import { ProcurementPage, VendorsPage } from './pages/VendorsProcurementPage'
 
@@ -44,6 +46,7 @@ export function AppRoutes() {
       <Route path="/app/procurement" element={<ProtectedRoute><ProcurementPage /></ProtectedRoute>} />
       <Route path="/app/team" element={<ProtectedRoute><TeamRolesPage /></ProtectedRoute>} />
       <Route path="/app/locations" element={<ProtectedRoute><LocationsPage /></ProtectedRoute>} />
+      <Route path="/app/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/app/platform" element={<ProtectedRoute><PlatformAdminPage /></ProtectedRoute>} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -54,9 +57,11 @@ export function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
   )
 }

@@ -1,19 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, Col, Form, Row, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Card, Col, Form, Modal, Row } from 'react-bootstrap'
+import { CheckCircle2, ClipboardList, Download, FileText, Scale, Truck } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { DataTable } from '../components/ui/DataTable'
+import { ConfirmDialog, LoadingSkeleton, PageHeader, StatusBadge } from '../components/ui/Primitives'
+import { useToast } from '../components/ui/ToastProvider'
 
 export function VendorsPage() {
   const { hasPermission } = useAuth()
+  const { addToast } = useToast()
   const [vendors, setVendors] = useState([])
   const [ingredients, setIngredients] = useState([])
   const [compareIngId, setCompareIngId] = useState('')
   const [comparisons, setComparisons] = useState([])
+  const [loading, setLoading] = useState(true)
   const [newVendor, setNewVendor] = useState({ name: '', contact_phone: '', contact_email: '', delivery_schedule: '' })
   const [quote, setQuote] = useState({ vendor_id: '', ingredient_id: '', unit_price: '', unit: 'kg', min_order_quantity: '5', lead_time_days: '1' })
   const [error, setError] = useState('')
 
   const loadData = useCallback(async () => {
+    setLoading(true)
     try {
       const [vData, iData] = await Promise.all([
         apiRequest('/api/v1/vendors'),
@@ -28,6 +36,8 @@ export function VendorsPage() {
       }
     } catch (err) {
       setError(err.message)
+    } finally {
+      setLoading(false)
     }
   }, [quote.vendor_id, quote.ingredient_id])
 
@@ -41,6 +51,7 @@ export function VendorsPage() {
     try {
       await apiRequest('/api/v1/vendors', { method: 'POST', body: newVendor })
       setNewVendor({ name: '', contact_phone: '', contact_email: '', delivery_schedule: '' })
+      addToast('Vendor registered.')
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -65,6 +76,7 @@ export function VendorsPage() {
         },
       })
       setQuote((q) => ({ ...q, unit_price: '' }))
+      addToast('Vendor ingredient quote updated.')
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -81,16 +93,28 @@ export function VendorsPage() {
     }
   }
 
+  const cmpChartData = comparisons.map((c) => ({
+    name: c.vendor_name,
+    score: Number(c.comparison_score),
+    price: Number(c.unit_price),
+  }))
+
   return (
     <div>
-      <h3 className="fw-bold mb-3">Vendor Management & Comparison</h3>
+      <PageHeader
+        title="Vendor Management & Comparison"
+        subtitle="Manage supplier contacts, track price history, and compare quotes by price, MOQ, lead time, and reliability."
+      />
       {error && <Alert variant="danger">{error}</Alert>}
 
       <Row className="g-3 mb-4">
         {hasPermission('vendor.create') && (
           <Col md={6}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">Add Vendor</h6>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <Truck size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">Add Vendor</h6>
+              </div>
               <Form onSubmit={handleCreateVendor}>
                 <Row className="g-2">
                   <Col md={6}><Form.Control required placeholder="Vendor Name" value={newVendor.name} onChange={(e) => setNewVendor({ ...newVendor, name: e.target.value })} /></Col>
@@ -98,7 +122,7 @@ export function VendorsPage() {
                   <Col md={6}><Form.Control placeholder="Email" value={newVendor.contact_email} onChange={(e) => setNewVendor({ ...newVendor, contact_email: e.target.value })} /></Col>
                   <Col md={6}><Form.Control placeholder="Schedule (e.g. Mon/Thu)" value={newVendor.delivery_schedule} onChange={(e) => setNewVendor({ ...newVendor, delivery_schedule: e.target.value })} /></Col>
                 </Row>
-                <Button type="submit" size="sm" className="mt-2">Register Vendor</Button>
+                <Button type="submit" size="sm" className="mt-3">Register Vendor</Button>
               </Form>
             </Card>
           </Col>
@@ -106,8 +130,8 @@ export function VendorsPage() {
 
         {hasPermission('vendor.update') && (
           <Col md={6}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">Update Vendor Ingredient Pricing</h6>
+            <Card className="kim-card p-3 h-100">
+              <h6 className="fw-bold mb-3">Update Vendor Ingredient Pricing</h6>
               <Form onSubmit={handleSaveQuote}>
                 <Row className="g-2">
                   <Col md={6}>
@@ -124,71 +148,135 @@ export function VendorsPage() {
                   <Col md={4}><Form.Control type="number" step="0.01" placeholder="MOQ" value={quote.min_order_quantity} onChange={(e) => setQuote({ ...quote, min_order_quantity: e.target.value })} /></Col>
                   <Col md={4}><Form.Control type="number" placeholder="Lead Days" value={quote.lead_time_days} onChange={(e) => setQuote({ ...quote, lead_time_days: e.target.value })} /></Col>
                 </Row>
-                <Button type="submit" size="sm" variant="outline-primary" className="mt-2">Save Quote</Button>
+                <Button type="submit" size="sm" variant="outline-primary" className="mt-3">Save Quote</Button>
               </Form>
             </Card>
           </Col>
         )}
       </Row>
 
-      <Card className="kim-stat-card p-3 bg-white mb-3">
-        <div className="d-flex gap-2 align-items-center mb-3">
-          <h6 className="fw-bold mb-0">Compare Vendors</h6>
+      <Card className="kim-card p-3 mb-4">
+        <div className="d-flex gap-2 align-items-center flex-wrap mb-3">
+          <Scale size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+          <h6 className="fw-bold mb-0 me-auto">Compare Vendors by Ingredient</h6>
           <Form.Select size="sm" style={{ width: 220 }} value={compareIngId} onChange={(e) => setCompareIngId(e.target.value)}>
             {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Form.Select>
           <Button size="sm" onClick={handleCompare}>Compare</Button>
         </div>
         {comparisons.length > 0 && (
-          <Table size="sm" responsive className="mb-0">
-            <thead><tr><th>Vendor</th><th>Price</th><th>MOQ</th><th>Lead Days</th><th>Reliability</th><th>Score</th></tr></thead>
-            <tbody>
-              {comparisons.map((c) => (
-                <tr key={c.vendor_id}>
-                  <td className="fw-semibold">{c.vendor_name}</td>
-                  <td>{c.unit_price}/{c.unit}</td>
-                  <td>{c.min_order_quantity}</td>
-                  <td>{c.lead_time_days}d</td>
-                  <td>{c.reliability_score ? `${c.reliability_score}%` : 'No history'}</td>
-                  <td><Badge bg="primary">{c.comparison_score}</Badge></td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <Row className="g-3 align-items-center">
+            <Col lg={7}>
+              <DataTable
+                columns={[
+                  { key: 'vendor_name', label: 'Vendor', render: (c) => <span className="fw-semibold">{c.vendor_name}</span> },
+                  { key: 'unit_price', label: 'Price', className: 'tabular-nums', render: (c) => `$${c.unit_price}/${c.unit}` },
+                  { key: 'min_order_quantity', label: 'MOQ', className: 'tabular-nums' },
+                  { key: 'lead_time_days', label: 'Lead', render: (c) => `${c.lead_time_days}d` },
+                  { key: 'reliability_score', label: 'Reliability', render: (c) => (c.reliability_score ? `${c.reliability_score}%` : 'No history') },
+                  { key: 'comparison_score', label: 'Score', render: (c) => <Badge bg="success">{c.comparison_score}</Badge> },
+                ]}
+                data={comparisons}
+                pageSize={5}
+              />
+            </Col>
+            <Col lg={5}>
+              <div style={{ width: '100%', height: 210 }}>
+                <ResponsiveContainer>
+                  <BarChart data={cmpChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar dataKey="score" name="Comparison Score" fill="#065f46" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Col>
+          </Row>
         )}
       </Card>
 
-      <Card className="kim-stat-card p-3 bg-white">
-        <Table size="sm" responsive className="mb-0">
-          <thead><tr><th>Vendor</th><th>Contact</th><th>Reliability</th><th>Supplied Items</th></tr></thead>
-          <tbody>
-            {vendors.map((v) => (
-              <tr key={v.id}>
-                <td className="fw-semibold">{v.name}</td>
-                <td className="small">{v.contact_phone || v.contact_email || '—'}</td>
-                <td>{v.reliability_score ? `${v.reliability_score}% (${v.completed_orders} orders)` : '—'}</td>
-                <td className="small">{v.supplied_ingredients.map((si) => `${si.ingredient_name} (${si.unit_price}/${si.unit})`).join(', ') || 'None'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+      <Card className="kim-card p-3">
+        {loading ? (
+          <LoadingSkeleton />
+        ) : (
+          <DataTable
+            columns={[
+              { key: 'name', label: 'Vendor', render: (v) => <span className="fw-semibold">{v.name}</span> },
+              { key: 'contact', label: 'Contact', render: (v) => <span className="small">{v.contact_phone || v.contact_email || '—'}</span> },
+              {
+                key: 'reliability_score',
+                label: 'Reliability',
+                render: (v) => (v.reliability_score ? `${v.reliability_score}% (${v.completed_orders} orders)` : '—'),
+              },
+              {
+                key: 'supplied',
+                label: 'Supplied Items',
+                render: (v) => (
+                  <span className="small text-secondary">
+                    {v.supplied_ingredients.map((si) => `${si.ingredient_name} ($${si.unit_price}/${si.unit})`).join(', ') || 'None'}
+                  </span>
+                ),
+              },
+            ]}
+            data={vendors}
+            searchKeys={['name']}
+            searchPlaceholder="Search vendors..."
+            emptyTitle="No vendors registered"
+          />
+        )}
       </Card>
+    </div>
+  )
+}
+
+const PO_STEPS = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SUBMITTED', 'RECEIVED']
+
+function POTimeline({ status }) {
+  if (status === 'REJECTED') return <StatusBadge status="REJECTED" />
+  const activeIdx = PO_STEPS.indexOf(status)
+  return (
+    <div className="kim-stepper">
+      {PO_STEPS.map((step, idx) => {
+        const done = idx <= activeIdx
+        return (
+          <span
+            key={step}
+            className="d-inline-flex align-items-center gap-1 px-2 py-1 rounded border"
+            style={{
+              fontSize: '0.68rem',
+              backgroundColor: done ? 'var(--kim-emerald-50)' : '#ffffff',
+              borderColor: done ? 'var(--kim-emerald-600)' : 'var(--kim-slate-200)',
+              color: done ? 'var(--kim-emerald-900)' : 'var(--kim-slate-500)',
+              fontWeight: done ? 600 : 400,
+            }}
+          >
+            <span className="kim-step-dot" style={{ backgroundColor: done ? 'var(--kim-emerald-700)' : 'var(--kim-slate-300)' }} />
+            {step.replace('_', ' ')}
+          </span>
+        )
+      })}
     </div>
   )
 }
 
 export function ProcurementPage() {
   const { activeLocation, hasPermission } = useAuth()
+  const { addToast } = useToast()
   const [requisitions, setRequisitions] = useState([])
   const [orders, setOrders] = useState([])
   const [vendors, setVendors] = useState([])
   const [ingredients, setIngredients] = useState([])
+  const [loading, setLoading] = useState(true)
   const [reqForm, setReqForm] = useState({ ingredient_id: '', requested_quantity: '', unit: 'kg' })
   const [poForm, setPoForm] = useState({ vendor_id: '', ingredient_id: '', ordered_quantity: '', unit: 'kg', unit_price: '' })
+  const [exportModal, setExportModal] = useState(null)
+  const [confirmPO, setConfirmPO] = useState(null)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const loadData = useCallback(async () => {
+    setLoading(true)
     try {
       const [reqData, poData, vData, iData] = await Promise.all([
         apiRequest('/api/v1/requisitions').catch(() => []),
@@ -209,6 +297,8 @@ export function ProcurementPage() {
       }
     } catch (err) {
       setError(err.message)
+    } finally {
+      setLoading(false)
     }
   }, [activeLocation]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -220,7 +310,7 @@ export function ProcurementPage() {
     setError('')
     try {
       const created = await apiRequest('/api/v1/requisitions/from-forecast', { method: 'POST' })
-      setSuccess(`Generated ${created.length} requisition(s) from latest forecast shortages.`)
+      addToast(`Generated ${created.length} requisition(s) from forecast shortages.`)
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -243,7 +333,7 @@ export function ProcurementPage() {
         },
       })
       setReqForm((r) => ({ ...r, requested_quantity: '' }))
-      setSuccess('Replenishment request submitted.')
+      addToast('Replenishment request submitted.')
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -273,14 +363,16 @@ export function ProcurementPage() {
         },
       })
       setPoForm((p) => ({ ...p, ordered_quantity: '', unit_price: '' }))
-      setSuccess('Draft purchase order created.')
+      addToast('Draft purchase order created.')
       await loadData()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const handlePOAction = async (po, action) => {
+  const executePOAction = async () => {
+    if (!confirmPO) return
+    const { po, action } = confirmPO
     setError('')
     try {
       if (action === 'receive') {
@@ -291,11 +383,23 @@ export function ProcurementPage() {
             items: po.items.map((i) => ({ ingredient_id: i.ingredient_id, received_quantity: Number(i.ordered_quantity) })),
           },
         })
-        setSuccess(`PO ${po.po_number} received into Inventory Service!`)
+        addToast(`PO ${po.po_number} verified and received into Inventory!`)
       } else {
         await apiRequest(`/api/v1/purchase-orders/${po.id}/${action}`, { method: 'POST' })
+        addToast(`PO ${po.po_number} updated (${action}).`)
       }
+      setConfirmPO(null)
       await loadData()
+    } catch (err) {
+      setError(err.message)
+      setConfirmPO(null)
+    }
+  }
+
+  const handleOpenExport = async (po) => {
+    try {
+      const data = await apiRequest(`/api/v1/purchase-orders/${po.id}/export`)
+      setExportModal(data)
     } catch (err) {
       setError(err.message)
     }
@@ -303,27 +407,33 @@ export function ProcurementPage() {
 
   return (
     <div>
-      <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h3 className="fw-bold mb-0">Procurement & Purchase Orders</h3>
-        {hasPermission('procurement.create') && (
-          <Button size="sm" variant="outline-primary" onClick={handleGenerateFromForecast}>
-            Import Forecast Shortages
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Procurement & Purchase Orders"
+        subtitle="Convert forecast shortages into requisitions, approve purchase orders, and verify deliveries."
+        badge={activeLocation?.location_name}
+        actions={
+          hasPermission('procurement.create') && (
+            <Button size="sm" variant="outline-primary" className="d-inline-flex align-items-center gap-1" onClick={handleGenerateFromForecast}>
+              <Download size={14} /> Import Forecast Shortages
+            </Button>
+          )
+        }
+      />
 
       {error && <Alert variant="danger">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
 
       <Row className="g-3 mb-4">
         <Col md={5}>
-          <Card className="kim-stat-card p-3 bg-white h-100">
-            <h6 className="fw-bold">Request Replenishment</h6>
+          <Card className="kim-card p-3 h-100">
+            <div className="d-flex align-items-center gap-2 mb-3">
+              <FileText size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+              <h6 className="fw-bold mb-0">Request Replenishment</h6>
+            </div>
             <Form onSubmit={handleCreateRequisition}>
               <Form.Select className="mb-2" value={reqForm.ingredient_id} onChange={(e) => setReqForm({ ...reqForm, ingredient_id: e.target.value })}>
                 {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.default_unit})</option>)}
               </Form.Select>
-              <Row className="g-2 mb-2">
+              <Row className="g-2 mb-3">
                 <Col><Form.Control type="number" step="0.01" required placeholder="Qty" value={reqForm.requested_quantity} onChange={(e) => setReqForm({ ...reqForm, requested_quantity: e.target.value })} /></Col>
                 <Col><Form.Select value={reqForm.unit} onChange={(e) => setReqForm({ ...reqForm, unit: e.target.value })}><option value="kg">kg</option><option value="l">l</option><option value="pcs">pcs</option></Form.Select></Col>
               </Row>
@@ -334,8 +444,11 @@ export function ProcurementPage() {
 
         {hasPermission('procurement.create') && (
           <Col md={7}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">Create Purchase Order</h6>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <ClipboardList size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">Create Purchase Order</h6>
+              </div>
               <Form onSubmit={handleCreatePO}>
                 <Row className="g-2">
                   <Col md={6}>
@@ -358,45 +471,98 @@ export function ProcurementPage() {
         )}
       </Row>
 
-      <Card className="kim-stat-card p-3 bg-white mb-3">
-        <h6 className="fw-bold">Purchase Orders</h6>
-        <Table size="sm" responsive>
-          <thead><tr><th>PO #</th><th>Vendor</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {orders.map((po) => (
-              <tr key={po.id}>
-                <td className="fw-semibold">{po.po_number}</td>
-                <td>{po.vendor_name}</td>
-                <td>{po.total_amount}</td>
-                <td><Badge bg="info">{po.status}</Badge></td>
-                <td className="d-flex gap-1 flex-wrap">
-                  {po.status === 'DRAFT' && <Button size="sm" variant="outline-primary" onClick={() => handlePOAction(po, 'submit')}>Submit</Button>}
-                  {po.status === 'PENDING_APPROVAL' && hasPermission('procurement.approve') && <Button size="sm" variant="success" onClick={() => handlePOAction(po, 'approve')}>Approve</Button>}
-                  {po.status === 'APPROVED' && hasPermission('procurement.approve') && <Button size="sm" variant="outline-dark" onClick={() => handlePOAction(po, 'dispatch')}>Mark Ordered (Manual)</Button>}
-                  {po.status === 'SUBMITTED' && hasPermission('procurement.receive') && <Button size="sm" variant="primary" onClick={() => handlePOAction(po, 'receive')}>Verify & Receive Goods</Button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </Card>
+      {loading ? (
+        <LoadingSkeleton />
+      ) : (
+        <>
+          <Card className="kim-card p-3 mb-4">
+            <h6 className="fw-bold mb-3">Purchase Orders &amp; Status Timeline</h6>
+            <DataTable
+              columns={[
+                { key: 'po_number', label: 'PO #', render: (po) => <span className="fw-semibold tabular-nums">{po.po_number}</span> },
+                { key: 'vendor_name', label: 'Vendor' },
+                { key: 'total_amount', label: 'Total', className: 'tabular-nums', render: (po) => `$${po.total_amount}` },
+                { key: 'status', label: 'Workflow Progress', render: (po) => <POTimeline status={po.status} /> },
+                {
+                  key: 'actions',
+                  label: 'Actions',
+                  render: (po) => (
+                    <div className="d-flex gap-1 flex-wrap">
+                      {po.status === 'DRAFT' && (
+                        <Button size="sm" variant="outline-primary" onClick={() => setConfirmPO({ po, action: 'submit', label: 'Submit PO for Approval' })}>
+                          Submit
+                        </Button>
+                      )}
+                      {po.status === 'PENDING_APPROVAL' && hasPermission('procurement.approve') && (
+                        <Button size="sm" variant="primary" onClick={() => setConfirmPO({ po, action: 'approve', label: 'Approve Purchase Order' })}>
+                          Approve
+                        </Button>
+                      )}
+                      {po.status === 'APPROVED' && hasPermission('procurement.approve') && (
+                        <Button size="sm" variant="outline-dark" onClick={() => setConfirmPO({ po, action: 'dispatch', label: 'Mark Ordered (Manual Export)' })}>
+                          Mark Ordered
+                        </Button>
+                      )}
+                      {po.status === 'SUBMITTED' && (
+                        <Button size="sm" variant="outline-secondary" onClick={() => handleOpenExport(po)}>
+                          Export
+                        </Button>
+                      )}
+                      {po.status === 'SUBMITTED' && hasPermission('procurement.receive') && (
+                        <Button size="sm" variant="success" className="d-inline-flex align-items-center gap-1" onClick={() => setConfirmPO({ po, action: 'receive', label: 'Verify & Receive Goods' })}>
+                          <CheckCircle2 size={13} /> Receive Goods
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+              data={orders}
+              searchKeys={['po_number', 'vendor_name', 'status']}
+              searchPlaceholder="Search POs..."
+              emptyTitle="No purchase orders yet"
+            />
+          </Card>
 
-      <Card className="kim-stat-card p-3 bg-white">
-        <h6 className="fw-bold">Open Requisitions</h6>
-        <Table size="sm" responsive className="mb-0">
-          <thead><tr><th>Ingredient</th><th>Qty</th><th>Source</th><th>Status</th></tr></thead>
-          <tbody>
-            {requisitions.map((r) => (
-              <tr key={r.id}>
-                <td>{r.ingredient_name}</td>
-                <td>{r.requested_quantity} {r.unit}</td>
-                <td>{r.source_type}</td>
-                <td><Badge bg="secondary">{r.status}</Badge></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </Card>
+          <Card className="kim-card p-3">
+            <h6 className="fw-bold mb-3">Open Requisitions</h6>
+            <DataTable
+              columns={[
+                { key: 'ingredient_name', label: 'Ingredient', render: (r) => <span className="fw-medium">{r.ingredient_name}</span> },
+                { key: 'requested_quantity', label: 'Quantity', className: 'tabular-nums', render: (r) => `${r.requested_quantity} ${r.unit}` },
+                { key: 'source_type', label: 'Source' },
+                { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+              ]}
+              data={requisitions}
+              searchKeys={['ingredient_name', 'source_type']}
+              pageSize={8}
+              emptyTitle="No requisitions"
+            />
+          </Card>
+        </>
+      )}
+
+      <ConfirmDialog
+        show={Boolean(confirmPO)}
+        title={confirmPO?.label || 'Confirm PO Action'}
+        message={confirmPO ? `Proceed with "${confirmPO.label}" for ${confirmPO.po.po_number} (${confirmPO.po.vendor_name})?` : ''}
+        confirmLabel="Confirm"
+        confirmVariant="primary"
+        onConfirm={executePOAction}
+        onCancel={() => setConfirmPO(null)}
+      />
+
+      <Modal show={Boolean(exportModal)} onHide={() => setExportModal(null)} centered>
+        <Modal.Header closeButton><Modal.Title className="fs-6 fw-bold">Manual Vendor Order Export — {exportModal?.po_number}</Modal.Title></Modal.Header>
+        <Modal.Body className="small">
+          <Alert variant="info" className="py-2">{exportModal?.note}</Alert>
+          <div><strong>Vendor:</strong> {exportModal?.vendor_name}</div>
+          <div className="mb-2"><strong>Total:</strong> ${exportModal?.total_amount}</div>
+          <pre className="bg-light p-2 rounded border mb-0" style={{ fontSize: '0.75rem' }}>
+            {JSON.stringify(exportModal?.items || [], null, 2)}
+          </pre>
+        </Modal.Body>
+      </Modal>
     </div>
   )
 }

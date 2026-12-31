@@ -1,27 +1,40 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, Col, Form, Row, Table } from 'react-bootstrap'
+import { Alert, Button, Card, Col, Form, Row } from 'react-bootstrap'
+import { FileSpreadsheet, PlusCircle, Receipt } from 'lucide-react'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { DataTable } from '../components/ui/DataTable'
+import { LoadingSkeleton, PageHeader, StatusBadge } from '../components/ui/Primitives'
+import { useToast } from '../components/ui/ToastProvider'
 
 export function SalesPage() {
   const { activeLocation, hasPermission } = useAuth()
+  const { addToast } = useToast()
   const [sales, setSales] = useState([])
   const [jobs, setJobs] = useState([])
-  const [manual, setManual] = useState({ sale_date: new Date().toISOString().slice(0, 10), dish_name: '', quantity_sold: '', unit_price: '' })
+  const [loading, setLoading] = useState(true)
+  const [manual, setManual] = useState({
+    sale_date: new Date().toISOString().slice(0, 10),
+    dish_name: '',
+    quantity_sold: '',
+    unit_price: '',
+  })
   const [csvText, setCsvText] = useState('sale_date,dish_name,quantity_sold,unit_price,external_reference\n')
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
 
   const loadData = useCallback(async () => {
+    setLoading(true)
     try {
       const [s, j] = await Promise.all([
-        apiRequest('/api/v1/sales?limit=50'),
+        apiRequest('/api/v1/sales?limit=200'),
         apiRequest('/api/v1/sales/import-jobs'),
       ])
       setSales(s)
       setJobs(j)
     } catch (err) {
       setError(err.message)
+    } finally {
+      setLoading(false)
     }
   }, [activeLocation]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -32,7 +45,6 @@ export function SalesPage() {
   const handleManual = async (e) => {
     e.preventDefault()
     setError('')
-    setSuccess('')
     try {
       await apiRequest('/api/v1/sales/manual', {
         method: 'POST',
@@ -48,7 +60,7 @@ export function SalesPage() {
         },
       })
       setManual((m) => ({ ...m, dish_name: '', quantity_sold: '', unit_price: '' }))
-      setSuccess('Manual sales record saved.')
+      addToast('Manual sales record saved.')
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -58,7 +70,6 @@ export function SalesPage() {
   const handleCsv = async (e) => {
     e.preventDefault()
     setError('')
-    setSuccess('')
     try {
       const job = await apiRequest('/api/v1/sales/import-csv', {
         method: 'POST',
@@ -66,7 +77,10 @@ export function SalesPage() {
         headers: { 'Content-Type': 'text/csv' },
         body: csvText,
       })
-      setSuccess(`CSV processed: ${job.imported_records} imported, ${job.duplicate_records} duplicates skipped, ${job.failed_records} failed.`)
+      addToast(
+        `CSV processed: ${job.imported_records} imported, ${job.duplicate_records} duplicates skipped, ${job.failed_records} failed.`,
+        job.failed_records > 0 ? 'info' : 'success',
+      )
       await loadData()
     } catch (err) {
       setError(err.message)
@@ -75,31 +89,34 @@ export function SalesPage() {
 
   return (
     <div>
-      <h3 className="fw-bold mb-3">Billing, POS & Sales Ingestion</h3>
-      {error && <Alert variant="danger">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
+      <PageHeader
+        title="Billing, POS & Sales Ingestion"
+        subtitle="Import POS CSV exports or log manual sales to power accurate demand forecasting."
+        badge={activeLocation?.location_name}
+      />
+
+      {error && <Alert variant="danger" dismissible onClose={() => setError('')}>{error}</Alert>}
 
       {hasPermission('billing.import') && (
         <Row className="g-3 mb-4">
           <Col md={5}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">Manual Sales Entry</h6>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <PlusCircle size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">Manual Sales Entry</h6>
+              </div>
               <Form onSubmit={handleManual}>
                 <Form.Group className="mb-2">
-                  <Form.Label className="small">Sale Date</Form.Label>
+                  <Form.Label className="small fw-medium">Sale Date</Form.Label>
                   <Form.Control type="date" required value={manual.sale_date} onChange={(e) => setManual({ ...manual, sale_date: e.target.value })} />
                 </Form.Group>
                 <Form.Group className="mb-2">
-                  <Form.Label className="small">Dish Name</Form.Label>
+                  <Form.Label className="small fw-medium">Dish Name</Form.Label>
                   <Form.Control required placeholder="e.g., Chicken Biryani" value={manual.dish_name} onChange={(e) => setManual({ ...manual, dish_name: e.target.value })} />
                 </Form.Group>
                 <Row className="g-2 mb-3">
-                  <Col>
-                    <Form.Control type="number" step="0.01" min="0.01" required placeholder="Qty Sold" value={manual.quantity_sold} onChange={(e) => setManual({ ...manual, quantity_sold: e.target.value })} />
-                  </Col>
-                  <Col>
-                    <Form.Control type="number" step="0.01" placeholder="Unit Price" value={manual.unit_price} onChange={(e) => setManual({ ...manual, unit_price: e.target.value })} />
-                  </Col>
+                  <Col><Form.Control type="number" step="0.01" min="0.01" required placeholder="Qty Sold" value={manual.quantity_sold} onChange={(e) => setManual({ ...manual, quantity_sold: e.target.value })} /></Col>
+                  <Col><Form.Control type="number" step="0.01" placeholder="Unit Price" value={manual.unit_price} onChange={(e) => setManual({ ...manual, unit_price: e.target.value })} /></Col>
                 </Row>
                 <Button type="submit" size="sm">Record Sale</Button>
               </Form>
@@ -107,8 +124,11 @@ export function SalesPage() {
           </Col>
 
           <Col md={7}>
-            <Card className="kim-stat-card p-3 bg-white h-100">
-              <h6 className="fw-bold">CSV Sales Import</h6>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <FileSpreadsheet size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">CSV Sales Import</h6>
+              </div>
               <Form onSubmit={handleCsv}>
                 <Form.Control
                   as="textarea"
@@ -124,43 +144,53 @@ export function SalesPage() {
         </Row>
       )}
 
-      <Row className="g-3">
-        <Col lg={5}>
-          <Card className="kim-stat-card p-3 bg-white">
-            <h6 className="fw-bold">Import Job History</h6>
-            <Table size="sm" responsive>
-              <thead><tr><th>Source</th><th>Status</th><th>Imported / Dup / Fail</th></tr></thead>
-              <tbody>
-                {jobs.map((j) => (
-                  <tr key={j.id}>
-                    <td>{j.source_type}</td>
-                    <td><Badge bg={j.status === 'COMPLETED' ? 'success' : 'warning'}>{j.status}</Badge></td>
-                    <td>{j.imported_records} / {j.duplicate_records} / {j.failed_records}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-        </Col>
-        <Col lg={7}>
-          <Card className="kim-stat-card p-3 bg-white">
-            <h6 className="fw-bold">Normalized Sales Records</h6>
-            <Table size="sm" responsive>
-              <thead><tr><th>Date</th><th>Dish</th><th>Qty</th><th>Source</th></tr></thead>
-              <tbody>
-                {sales.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.sale_date}</td>
-                    <td>{s.dish_name}</td>
-                    <td>{s.quantity_sold}</td>
-                    <td><Badge bg="secondary">{s.source_type}</Badge></td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-        </Col>
-      </Row>
+      {loading ? (
+        <LoadingSkeleton />
+      ) : (
+        <Row className="g-3">
+          <Col lg={5}>
+            <Card className="kim-card p-3 h-100">
+              <h6 className="fw-bold mb-3">Import Job History</h6>
+              <DataTable
+                columns={[
+                  { key: 'source_type', label: 'Source' },
+                  { key: 'status', label: 'Status', render: (j) => <StatusBadge status={j.status} /> },
+                  {
+                    key: 'counts',
+                    label: 'Imp / Dup / Fail',
+                    className: 'tabular-nums',
+                    render: (j) => `${j.imported_records} / ${j.duplicate_records} / ${j.failed_records}`,
+                  },
+                ]}
+                data={jobs}
+                pageSize={6}
+                emptyTitle="No import jobs yet"
+              />
+            </Card>
+          </Col>
+          <Col lg={7}>
+            <Card className="kim-card p-3 h-100">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <Receipt size={17} style={{ color: 'var(--kim-emerald-800)' }} />
+                <h6 className="fw-bold mb-0">Normalized Sales Records</h6>
+              </div>
+              <DataTable
+                columns={[
+                  { key: 'sale_date', label: 'Date', className: 'tabular-nums' },
+                  { key: 'dish_name', label: 'Dish', render: (s) => <span className="fw-medium">{s.dish_name}</span> },
+                  { key: 'quantity_sold', label: 'Qty', className: 'tabular-nums' },
+                  { key: 'source_type', label: 'Source', render: (s) => <StatusBadge status="OPEN" label={s.source_type} /> },
+                ]}
+                data={sales}
+                searchKeys={['dish_name', 'source_type']}
+                searchPlaceholder="Filter sales by dish..."
+                pageSize={8}
+                emptyTitle="No sales records yet"
+              />
+            </Card>
+          </Col>
+        </Row>
+      )}
     </div>
   )
 }
