@@ -1,8 +1,12 @@
-"""Idempotently creates PostgreSQL databases (or schemas) for all KIM microservices."""
+"""Checks PostgreSQL connectivity and idempotently creates all KIM service databases."""
 import os
-from urllib.parse import urlparse
+from pathlib import Path
 
+from dotenv import load_dotenv
 import psycopg
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env", override=False)
 
 SERVICE_DBS = [
     "kim_identity",
@@ -18,13 +22,20 @@ SERVICE_DBS = [
 
 def main() -> None:
     host = os.getenv("POSTGRES_HOST", "localhost")
-    port = os.getenv("POSTGRES_PORT", "5432")
+    port = int(os.getenv("POSTGRES_PORT", "5432"))
     user = os.getenv("POSTGRES_USER", "postgres")
     password = os.getenv("POSTGRES_PASSWORD", "postgres")
     admin_db = os.getenv("POSTGRES_ADMIN_DB", "postgres")
 
     dsn = f"postgresql://{user}:{password}@{host}:{port}/{admin_db}"
-    with psycopg.connect(dsn, autocommit=True) as conn:
+    try:
+        conn = psycopg.connect(dsn, autocommit=True, connect_timeout=5)
+    except psycopg.Error as exc:
+        raise SystemExit(
+            f"[ERROR] Cannot connect to PostgreSQL at {host}:{port} (db={admin_db}): {exc}"
+        ) from exc
+
+    with conn:
         with conn.cursor() as cur:
             for db_name in SERVICE_DBS:
                 cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db_name,))

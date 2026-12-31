@@ -1,5 +1,5 @@
 import { Badge, Button, Card, Col, Modal, ProgressBar, Row } from 'react-bootstrap'
-import { Inbox } from 'lucide-react'
+import { EmptyPantryIllustration } from './KitchenGraphics'
 
 export function PageHeader({ title, subtitle, badge, actions }) {
   return (
@@ -93,12 +93,16 @@ export function StockLevelBar({ usable, minThreshold, maxQuantity, unit }) {
   )
 }
 
-export function EmptyState({ icon: Icon = Inbox, title, description, action }) {
+export function EmptyState({ icon: Icon = null, title, description, action }) {
   return (
     <div className="text-center py-5 px-3">
-      <div className="kim-icon-box kim-icon-slate mb-3" style={{ width: 48, height: 48 }}>
-        <Icon size={22} />
-      </div>
+      {Icon ? (
+        <div className="kim-icon-box kim-icon-slate mb-3" style={{ width: 48, height: 48 }}>
+          <Icon size={22} />
+        </div>
+      ) : (
+        <EmptyPantryIllustration />
+      )}
       <h6 className="fw-semibold text-dark mb-1">{title}</h6>
       {description && <p className="text-muted small mb-3 mx-auto" style={{ maxWidth: 420 }}>{description}</p>}
       {action}

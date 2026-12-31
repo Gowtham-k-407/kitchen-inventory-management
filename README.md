@@ -6,10 +6,10 @@ Multi-tenant SaaS inventory intelligence platform for food businesses—from sin
 
 ```
 kims/
-├── .github/workflows/ci.yml
-├── .env.example
-├── pyproject.toml
-├── render.yaml
+├── .env.example                      # Single centralized environment template (copy to .env)
+├── .github/workflows/ci.yml          # GitHub Actions CI
+├── pyproject.toml                    # uv Python 3.12 workspace
+├── render.yaml                       # Render native deployment blueprint
 ├── gateway/                          # FastAPI API Gateway (:8000)
 ├── services/
 │   ├── identity-service/             # Auth, Tenants, Locations, Dynamic RBAC (:8001)
@@ -22,40 +22,69 @@ kims/
 │   └── procurement-service/          # Requisitions, POs, Goods Receipt (:8008)
 ├── shared/
 │   ├── api-contracts/                # Shared Pydantic v2 DTOs & Enums
-│   └── common-utilities/             # JWKS verify, Authz client, DB, Errors, Units, HTTP
-├── frontend/                         # React + Vite + Bootstrap 5 + Recharts SPA (:5173)
+│   └── common-utilities/             # Root .env loader, JWKS verify, Authz, DB, Errors, Units
+├── frontend/                         # React + Vite + Bootstrap 5 + Lucide + Recharts SPA (:5173)
 ├── scripts/                          # DB bootstrap, migrations, dev runner, E2E & unit tests
 └── docs/                             # Architecture, API, Database, Security, Deployment
 ```
 
-## Quick Start (Local, No Docker)
+## Local Development Setup (Single Root `.env`, No Docker)
 
-1. Ensure PostgreSQL 16+ is running on `localhost:5432` and copy `.env.example` to `.env`.
-2. Install dependencies:
+All 8 backend microservices, the API Gateway, and the Vite frontend read from **one root `.env` file** (`c:\Users\mmall\OneDrive\Desktop\kims\.env`).
+
+1. **Create your root `.env`**:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   Review database credentials (`POSTGRES_*` and `*_DATABASE_URL`) and `INTERNAL_SERVICE_SECRET`. Frontend only reads `VITE_*` variables from the root `.env`—backend secrets are never exposed to the browser.
+
+2. **Install dependencies**:
    ```powershell
    uv sync --python 3.12 --all-packages
    npm --prefix frontend install
    ```
-3. Bootstrap databases & run all Alembic migrations:
+
+3. **Initialize PostgreSQL databases & run Alembic migrations**:
    ```powershell
    uv run --no-sync python scripts/bootstrap_dbs.py
    uv run --no-sync python scripts/migrate_all.py
    ```
-4. Bootstrap the first `PLATFORM_ADMIN`:
+
+4. **Bootstrap the initial `PLATFORM_ADMIN`** (optional for platform oversight):
    ```powershell
    uv run --no-sync python scripts/bootstrap_admin.py --email admin@kim-demo.com --name "Platform Admin"
    ```
-5. Start all 8 services + Gateway, and start the frontend:
+
+5. **Start all backend services + API Gateway (one command)**:
    ```powershell
    uv run --no-sync python scripts/dev_start.py
+   ```
+
+6. **Start the Vite frontend** (in a second terminal):
+   ```powershell
    npm --prefix frontend run dev
    ```
-6. Run tests:
+
+7. **(Optional) Seed clearly labelled demo data** (never runs automatically on startup):
    ```powershell
-   uv run --no-sync python scripts/test_all.py
-   uv run --no-sync python scripts/e2e_verify.py
-   npm --prefix frontend test
+   uv run --no-sync python scripts/seed_demo.py
    ```
+
+## Testing & Build Commands
+
+```powershell
+# Backend unit, RBAC, and tenant-isolation tests (PostgreSQL)
+uv run --no-sync python scripts/test_all.py
+
+# Live 9-process cross-service E2E verification
+uv run --no-sync python scripts/e2e_verify.py
+
+# Frontend component & integration tests
+npm --prefix frontend test
+
+# Frontend production build
+npm --prefix frontend run build
+```
 
 ## Documentation
 
@@ -66,18 +95,3 @@ kims/
 - [Business Workflows](docs/workflows/business-workflows.md)
 - [Deployment Guide (Render & AWS)](docs/deployment.md)
 - [Implementation Log](docs/implementation-log.md)
-
-## Known Limitations
-
-- **External POS & Vendor APIs**: Third-party POS REST polling and direct vendor EDI/API ordering are intentionally left as explicit manual/CSV/webhook workflows (`MANUAL_EXPORT` / `EXTERNAL_POS_NOT_CONFIGURED`) until real vendor/POS credentials and contracts are configured.
-- **Email & Notification Delivery**: Password-reset tokens and team invitations are persisted securely as SHA-256 hashes; in `development` mode tokens are returned for local testing, while production requires wiring an SMTP/email provider.
-- **Single-Host Rate Limiting**: Login and gateway rate limiters use in-memory sliding windows (sufficient for single-instance deployment without Redis; multi-replica production deployments should move rate-limit counters to PostgreSQL or a shared store).
-- **Local Currency & Tax**: Dish prices and vendor quotes are currency-agnostic decimals; multi-currency conversion and tax rules are not modeled in v1.
-
-## Future Enhancement Roadmap
-
-- Live SMTP/SMS notification adapters for invitations, password resets, low-stock alerts, and expiry alerts.
-- Provider-specific POS adapters (Square, Toast, Petpooja, Clover) implementing `BasePOSAdapter`.
-- Recipe cost roll-up from weighted-average batch costs across all recipe ingredients.
-- Automated scheduled background forecast & expiry scans (cron/worker) with configurable alert thresholds.
-- Multi-currency & tax-line support on purchase orders and invoices.

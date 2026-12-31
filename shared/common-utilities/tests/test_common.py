@@ -7,9 +7,31 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from kim_common.config import BaseServiceSettings, find_root_env_file
 from kim_common.errors import BusinessRuleError, UnauthorizedError
 from kim_common.jwt_verify import JWKSVerifier
 from kim_common.units import UnitDimension, convert_quantity, get_unit_dimension, normalize_unit
+
+
+def test_root_env_resolution_and_settings_validation() -> None:
+    env_path = find_root_env_file()
+    assert env_path.endswith(".env")
+
+    with pytest.raises(ValueError, match="PostgreSQL"):
+        BaseServiceSettings(database_url="sqlite:///bad.db")
+
+    with pytest.raises(ValueError, match="INTERNAL_SERVICE_SECRET"):
+        BaseServiceSettings(
+            environment="production",
+            internal_service_secret="dev-change-me-internal-service-secret",
+        )
+
+    valid = BaseServiceSettings(
+        environment="development",
+        database_url="postgresql+psycopg://postgres:postgres@localhost:5432/kim_identity",
+        internal_service_secret="custom-strong-secret-1234",
+    )
+    assert valid.cors_origin_list == ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 def test_unit_conversions_and_dimensions() -> None:

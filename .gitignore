@@ -13,7 +13,8 @@ htmlcov/
 
 # Local secrets & keys
 .env
-.env.local
+.env.*
+!.env.example
 *.pem
 services/identity-service/.keys/
 

@@ -10,6 +10,7 @@ import {
   Store,
   Truck,
 } from 'lucide-react'
+import { KimBrandMark, KitchenHeroIllustration } from '../components/ui/KitchenGraphics'
 
 export function LandingPage() {
   const features = [
@@ -39,14 +40,9 @@ export function LandingPage() {
     <div className="min-vh-100 d-flex flex-column" style={{ backgroundColor: 'var(--kim-slate-50)' }}>
       <Navbar bg="white" className="border-bottom px-3 px-md-4 py-3">
         <Navbar.Brand className="fw-bold fs-5 d-flex align-items-center gap-2 text-dark">
-          <span
-            className="d-inline-flex align-items-center justify-content-center rounded-2 text-white fw-bold"
-            style={{ width: 30, height: 30, backgroundColor: 'var(--kim-emerald-800)', fontSize: '0.9rem' }}
-          >
-            K
-          </span>
+          <KimBrandMark size={30} />
           <span>KIM</span>
-          <Badge bg="light" text="dark" className="border fw-normal">SaaS</Badge>
+          <Badge bg="light" text="dark" className="border fw-normal">Kitchen SaaS</Badge>
         </Navbar.Brand>
         <div className="ms-auto d-flex gap-2">
           <Button as={Link} to="/login" variant="outline-secondary" size="sm">
@@ -60,7 +56,7 @@ export function LandingPage() {
 
       <Container className="py-5 flex-grow-1">
         <Row className="align-items-center g-4 mb-5">
-          <Col lg={7}>
+          <Col lg={6}>
             <Badge bg="success" className="mb-3 px-3 py-2 fw-medium">
               Multi-Tenant Kitchen Intelligence
             </Badge>
@@ -71,7 +67,7 @@ export function LandingPage() {
               Manage batch-level stock with FEFO, forecast dish and ingredient demand from real POS sales,
               prevent expiry wastage with manager-approved promotions, and streamline vendor procurement.
             </p>
-            <div className="d-flex gap-3 flex-wrap">
+            <div className="d-flex gap-3 flex-wrap mb-4">
               <Button as={Link} to="/register" size="lg" variant="primary" className="d-inline-flex align-items-center gap-2">
                 <span>Start Free Workspace</span>
                 <ArrowRight size={18} />
@@ -80,28 +76,27 @@ export function LandingPage() {
                 Accept Team Invitation
               </Button>
             </div>
+            <div className="d-flex flex-wrap gap-3 small text-secondary">
+              <span className="d-inline-flex align-items-center gap-1">
+                <CheckCircle2 size={15} style={{ color: 'var(--kim-emerald-700)' }} /> Single Restaurant &amp; Pushcarts
+              </span>
+              <span className="d-inline-flex align-items-center gap-1">
+                <CheckCircle2 size={15} style={{ color: 'var(--kim-emerald-700)' }} /> Multi-Branch Chains
+              </span>
+              <span className="d-inline-flex align-items-center gap-1">
+                <CheckCircle2 size={15} style={{ color: 'var(--kim-emerald-700)' }} /> Dynamic RBAC
+              </span>
+            </div>
           </Col>
-          <Col lg={5}>
-            <Card className="kim-card p-4">
-              <div className="d-flex align-items-center gap-2 mb-3">
-                <Store size={20} style={{ color: 'var(--kim-emerald-800)' }} />
-                <h5 className="fw-bold mb-0">Adaptable to your business size</h5>
+          <Col lg={6}>
+            <Card className="kim-card p-3 bg-white">
+              <KitchenHeroIllustration className="rounded-3 mb-3" />
+              <div className="d-flex align-items-center gap-2 px-1">
+                <Store size={18} style={{ color: 'var(--kim-emerald-800)' }} />
+                <span className="small fw-semibold text-dark">
+                  One adaptable platform for pushcarts, food trucks, independent restaurants, and chains.
+                </span>
               </div>
-              <ul className="list-unstyled mb-0 d-grid gap-3 text-secondary small">
-                {[
-                  ['Single Restaurant', 'Ready immediately with zero branch configuration overhead.'],
-                  ['Multi-Branch Chain', 'Consolidated owner analytics, branch transfers, and branch-scoped managers.'],
-                  ['Pushcart & Food Stall', 'Streamlined mobile interface for quick stock, usage, and daily sales.'],
-                  ['Dynamic Scope-Aware RBAC', 'Fine-grained permissions for Owners, Managers, Cooks, and custom roles.'],
-                ].map(([title, desc]) => (
-                  <li key={title} className="d-flex gap-2 align-items-start">
-                    <CheckCircle2 size={16} className="mt-1 flex-shrink-0" style={{ color: 'var(--kim-emerald-700)' }} />
-                    <div>
-                      <strong className="text-dark">{title}:</strong> {desc}
-                    </div>
-                  </li>
-                ))}
-              </ul>
             </Card>
           </Col>
         </Row>
@@ -126,10 +121,10 @@ export function LandingPage() {
         </Row>
       </Container>
 
-      <footer className="border-top bg-white py-3 px-4 text-muted small d-flex justify-content-between align-items-center">
+      <footer className="border-top bg-white py-3 px-4 text-muted small d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span>KIM — Kitchen Inventory Management Platform</span>
         <span className="d-inline-flex align-items-center gap-1">
-          <ShieldCheck size={14} /> Tenant-Isolated RS256 Auth & RBAC
+          <ShieldCheck size={14} /> Tenant-Isolated RS256 Auth &amp; RBAC
         </span>
       </footer>
     </div>

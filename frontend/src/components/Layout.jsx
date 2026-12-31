@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Badge, Button, Col, Container, Form, Nav, Navbar, Offcanvas, Row } from 'react-bootstrap'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Badge, Breadcrumb, Button, Col, Container, Dropdown, Form, Nav, Navbar, Offcanvas, Row } from 'react-bootstrap'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   BarChart3,
@@ -17,9 +17,26 @@ import {
   ShieldCheck,
   Store,
   Truck,
+  User,
   Users,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { KimBrandMark } from './ui/KitchenGraphics'
+
+const ROUTE_TITLES = {
+  '/app': 'Overview',
+  '/app/inventory': 'Inventory & Batches',
+  '/app/recipes': 'Dishes & Recipes',
+  '/app/sales': 'Billing & POS Sales',
+  '/app/forecasts': 'Demand Forecasting',
+  '/app/expiry': 'Expiry & Promotions',
+  '/app/vendors': 'Vendors',
+  '/app/procurement': 'Procurement & POs',
+  '/app/team': 'Team & Roles',
+  '/app/locations': 'Locations',
+  '/app/settings': 'Settings',
+  '/app/platform': 'Platform Admin',
+}
 
 export function Layout({ children }) {
   const {
@@ -34,6 +51,7 @@ export function Layout({ children }) {
     logout,
   } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   const handleLogout = async () => {
@@ -184,6 +202,8 @@ export function Layout({ children }) {
     </div>
   )
 
+  const currentTitle = ROUTE_TITLES[location.pathname] || 'Workspace'
+
   return (
     <div>
       <Navbar className="kim-topbar px-3">
@@ -198,12 +218,7 @@ export function Layout({ children }) {
         </Button>
 
         <Navbar.Brand className="fw-bold d-flex align-items-center gap-2 text-dark m-0">
-          <span
-            className="d-inline-flex align-items-center justify-content-center rounded-2 text-white fw-bold"
-            style={{ width: 28, height: 28, backgroundColor: 'var(--kim-emerald-800)', fontSize: '0.85rem' }}
-          >
-            K
-          </span>
+          <KimBrandMark size={28} />
           <span>KIM</span>
           <Badge bg="light" text="dark" className="border fw-normal d-none d-sm-inline" style={{ fontSize: '0.7rem' }}>
             Inventory Intelligence
@@ -246,18 +261,28 @@ export function Layout({ children }) {
               {activeLocation.location_name}
             </Badge>
           )}
-          <div className="d-none d-lg-flex align-items-center gap-2 ps-2 border-start">
-            <span className="small fw-medium text-dark">{user?.full_name}</span>
-          </div>
-          <Button
-            variant="outline-secondary"
-            size="sm"
-            className="d-inline-flex align-items-center gap-1"
-            onClick={handleLogout}
-          >
-            <LogOut size={14} />
-            <span className="d-none d-sm-inline">Sign Out</span>
-          </Button>
+
+          <Dropdown align="end">
+            <Dropdown.Toggle variant="light" size="sm" className="border d-inline-flex align-items-center gap-2">
+              <User size={14} />
+              <span className="d-none d-sm-inline small fw-medium">{user?.full_name}</span>
+            </Dropdown.Toggle>
+            <Dropdown.Menu className="shadow-sm border small">
+              <Dropdown.Header>
+                <div className="fw-semibold text-dark">{user?.full_name}</div>
+                <div className="text-muted" style={{ fontSize: '0.72rem' }}>{user?.email}</div>
+              </Dropdown.Header>
+              {activeTenant && (
+                <Dropdown.Item as={Link} to="/app/settings" className="d-flex align-items-center gap-2">
+                  <Settings size={14} /> Settings
+                </Dropdown.Item>
+              )}
+              <Dropdown.Divider />
+              <Dropdown.Item onClick={handleLogout} className="text-danger d-flex align-items-center gap-2">
+                <LogOut size={14} /> Sign Out
+              </Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown>
         </div>
       </Navbar>
 
@@ -274,6 +299,12 @@ export function Layout({ children }) {
             {renderNav()}
           </Col>
           <Col md={9} lg={10} className="p-3 p-md-4">
+            <Breadcrumb className="small mb-2">
+              <Breadcrumb.Item linkAs={Link} linkProps={{ to: '/app' }}>
+                {activeTenant?.business_name || 'KIM'}
+              </Breadcrumb.Item>
+              <Breadcrumb.Item active>{currentTitle}</Breadcrumb.Item>
+            </Breadcrumb>
             {children}
           </Col>
         </Row>

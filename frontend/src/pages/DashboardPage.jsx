@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Col, Row, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Card, Col, Row, Table } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   Building2,
+  CheckCircle2,
   ChefHat,
+  Circle,
   ClipboardList,
   DollarSign,
   Package,
@@ -280,6 +282,30 @@ export function DashboardPage() {
       />
 
       {error && <Alert variant="danger">{error}</Alert>}
+
+      {summary.length === 0 && (
+        <Card className="kim-card p-3 mb-4 border-success border-opacity-25" style={{ backgroundColor: 'var(--kim-emerald-50)' }}>
+          <div className="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+            <h6 className="fw-bold mb-0 text-dark">Guided Workspace Setup</h6>
+            <Badge bg="success">Getting Started</Badge>
+          </div>
+          <Row className="g-2 small">
+            {[
+              { done: true, label: '1. Business & Primary Location Created', to: '/app/locations' },
+              { done: summary.length > 0, label: '2. Add Ingredients & Initial Stock', to: '/app/inventory' },
+              { done: false, label: '3. Load Starter or Custom Recipes', to: '/app/recipes' },
+              { done: forecasts.length > 0, label: '4. Import Sales & Run Forecast', to: '/app/sales' },
+            ].map((step) => (
+              <Col sm={6} lg={3} key={step.label}>
+                <Link to={step.to} className="text-decoration-none text-dark d-flex align-items-center gap-2 p-2 rounded bg-white border">
+                  {step.done ? <CheckCircle2 size={15} className="text-success flex-shrink-0" /> : <Circle size={15} className="text-muted flex-shrink-0" />}
+                  <span>{step.label}</span>
+                </Link>
+              </Col>
+            ))}
+          </Row>
+        </Card>
+      )}
 
       <Row className="g-3 mb-4">
         <Col sm={6} xl={3}>

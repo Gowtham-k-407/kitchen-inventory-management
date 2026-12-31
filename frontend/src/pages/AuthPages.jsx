@@ -4,28 +4,37 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Store, UserPlus } from 'lucide-react'
 import { apiRequest } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { BusinessTypeGraphic, KimBrandMark, KitchenHeroIllustration } from '../components/ui/KitchenGraphics'
+
+const BUSINESS_TYPES = [
+  { value: 'SINGLE_RESTAURANT', label: 'Single Restaurant', desc: '1 kitchen / outlet' },
+  { value: 'CHAIN', label: 'Multi-Branch Restaurant Chain', desc: 'Multiple branches' },
+  { value: 'CLOUD_KITCHEN', label: 'Cloud Kitchen', desc: 'Delivery-first hub' },
+  { value: 'PUSHCART', label: 'Pushcart', desc: 'Compact mobile cart' },
+  { value: 'FOOD_TRUCK', label: 'Food Truck', desc: 'Mobile kitchen' },
+  { value: 'FOOD_STALL', label: 'Food Stall', desc: 'Counter / kiosk' },
+]
 
 function AuthSplitShell({ title, subtitle, children }) {
   return (
     <div className="min-vh-100 d-flex align-items-center py-4" style={{ backgroundColor: 'var(--kim-slate-50)' }}>
       <Container>
         <Row className="justify-content-center">
-          <Col lg={10} xl={9}>
+          <Col lg={11} xl={10}>
             <Card className="kim-card overflow-hidden">
               <Row className="g-0">
                 <Col md={5} className="kim-auth-brand p-4 p-lg-5 d-none d-md-flex flex-column justify-content-between">
                   <div>
                     <Link to="/" className="text-white text-decoration-none d-inline-flex align-items-center gap-2 fw-bold fs-5 mb-4">
-                      <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-white text-dark fw-bold" style={{ width: 28, height: 28, fontSize: '0.85rem' }}>
-                        K
-                      </span>
-                      KIM Platform
+                      <KimBrandMark size={30} />
+                      <span>KIM Platform</span>
                     </Link>
-                    <h4 className="fw-bold mb-3">Precision kitchen operations, zero guesswork.</h4>
-                    <p className="small opacity-75 mb-0">
+                    <h4 className="fw-bold mb-2">Precision kitchen operations, zero guesswork.</h4>
+                    <p className="small opacity-75 mb-4">
                       Real-time FEFO batch tracking, sales-driven ML demand forecasting, expiry-triggered promotions,
                       and verified vendor procurement.
                     </p>
+                    <KitchenHeroIllustration className="rounded-3 border border-success border-opacity-25" />
                   </div>
                   <div className="small opacity-75 d-flex align-items-center gap-2 pt-4">
                     <ShieldCheck size={16} />
@@ -33,6 +42,12 @@ function AuthSplitShell({ title, subtitle, children }) {
                   </div>
                 </Col>
                 <Col md={7} className="p-4 p-lg-5 bg-white">
+                  <div className="d-md-none mb-3">
+                    <Link to="/" className="text-dark text-decoration-none d-inline-flex align-items-center gap-2 fw-bold">
+                      <KimBrandMark size={26} />
+                      <span>KIM Platform</span>
+                    </Link>
+                  </div>
                   <h3 className="fw-bold text-dark mb-1">{title}</h3>
                   <p className="text-muted small mb-4">{subtitle}</p>
                   {children}
@@ -149,10 +164,47 @@ export function RegisterBusinessPage() {
   return (
     <AuthSplitShell
       title="Register your food business"
-      subtitle="Works seamlessly for single outlets, pushcarts, food trucks, or multi-branch chains."
+      subtitle="Select your operating model and launch your isolated workspace in seconds."
     >
       {error && <Alert variant="danger" className="small">{error}</Alert>}
       <Form onSubmit={handleSubmit}>
+        <Form.Group className="mb-3">
+          <Form.Label className="small fw-medium">Choose Business Model</Form.Label>
+          <Row className="g-2 mb-2">
+            {BUSINESS_TYPES.map((bt) => {
+              const selected = form.business_type === bt.value
+              return (
+                <Col xs={6} sm={4} key={bt.value}>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, business_type: bt.value })}
+                    className="w-100 text-start p-2 rounded-2 border bg-white h-100 d-flex flex-column gap-1"
+                    style={{
+                      borderColor: selected ? 'var(--kim-emerald-700)' : 'var(--kim-slate-200)',
+                      backgroundColor: selected ? 'var(--kim-emerald-50)' : '#ffffff',
+                      boxShadow: selected ? '0 0 0 2px rgba(6, 95, 70, 0.2)' : 'none',
+                    }}
+                  >
+                    <BusinessTypeGraphic type={bt.value} active={selected} />
+                    <div className="fw-semibold text-dark" style={{ fontSize: '0.78rem' }}>{bt.label}</div>
+                    <div className="text-muted" style={{ fontSize: '0.68rem' }}>{bt.desc}</div>
+                  </button>
+                </Col>
+              )
+            })}
+          </Row>
+          <Form.Select
+            size="sm"
+            aria-label="Business Model"
+            value={form.business_type}
+            onChange={(e) => setForm({ ...form, business_type: e.target.value })}
+          >
+            {BUSINESS_TYPES.map((bt) => (
+              <option key={bt.value} value={bt.value}>{bt.label}</option>
+            ))}
+          </Form.Select>
+        </Form.Group>
+
         <Row className="g-3">
           <Col sm={6}>
             <Form.Group>
@@ -180,19 +232,6 @@ export function RegisterBusinessPage() {
           </Col>
           <Col sm={6}>
             <Form.Group>
-              <Form.Label className="small fw-medium">Business Model</Form.Label>
-              <Form.Select value={form.business_type} onChange={(e) => setForm({ ...form, business_type: e.target.value })}>
-                <option value="SINGLE_RESTAURANT">Single Restaurant</option>
-                <option value="CHAIN">Multi-Branch Restaurant Chain</option>
-                <option value="CLOUD_KITCHEN">Cloud Kitchen</option>
-                <option value="PUSHCART">Pushcart</option>
-                <option value="FOOD_TRUCK">Food Truck</option>
-                <option value="FOOD_STALL">Food Stall</option>
-              </Form.Select>
-            </Form.Group>
-          </Col>
-          <Col sm={6}>
-            <Form.Group>
               <Form.Label className="small fw-medium">Primary Location (optional)</Form.Label>
               <Form.Control
                 placeholder="e.g., Main Kitchen or Cart #1"
@@ -203,14 +242,8 @@ export function RegisterBusinessPage() {
           </Col>
           <Col sm={6}>
             <Form.Group>
-              <Form.Label className="small fw-medium">Phone</Form.Label>
+              <Form.Label className="small fw-medium">Phone (optional)</Form.Label>
               <Form.Control value={form.contact_phone} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
-            </Form.Group>
-          </Col>
-          <Col sm={6}>
-            <Form.Group>
-              <Form.Label className="small fw-medium">Address</Form.Label>
-              <Form.Control value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </Form.Group>
           </Col>
         </Row>
