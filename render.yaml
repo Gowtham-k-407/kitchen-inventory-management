@@ -1,0 +1,141 @@
+# Render Blueprint (Native Python & Static Site — No Docker)
+# Supports single-database schema isolation via DB_SCHEMA or dedicated databases per service.
+
+databases:
+  - name: kim-postgres
+    plan: starter
+    databaseName: kim_platform
+    user: kim_user
+
+services:
+  - type: web
+    name: kim-gateway
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./gateway
+    startCommand: PYTHONPATH=./gateway uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: IDENTITY_SERVICE_URL
+        fromService: { name: kim-identity-service, type: web, property: hostport }
+      - key: INVENTORY_SERVICE_URL
+        fromService: { name: kim-inventory-service, type: web, property: hostport }
+      - key: RECIPE_SERVICE_URL
+        fromService: { name: kim-recipe-service, type: web, property: hostport }
+      - key: BILLING_SERVICE_URL
+        fromService: { name: kim-billing-service, type: web, property: hostport }
+      - key: FORECASTING_SERVICE_URL
+        fromService: { name: kim-forecasting-service, type: web, property: hostport }
+      - key: EXPIRY_SERVICE_URL
+        fromService: { name: kim-expiry-service, type: web, property: hostport }
+      - key: VENDOR_SERVICE_URL
+        fromService: { name: kim-vendor-service, type: web, property: hostport }
+      - key: PROCUREMENT_SERVICE_URL
+        fromService: { name: kim-procurement-service, type: web, property: hostport }
+
+  - type: web
+    name: kim-identity-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/identity-service
+    startCommand: cd services/identity-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: IDENTITY_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: identity
+      - key: INTERNAL_SERVICE_SECRET
+        generateValue: true
+
+  - type: web
+    name: kim-inventory-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/inventory-service
+    startCommand: cd services/inventory-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: INVENTORY_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: inventory
+
+  - type: web
+    name: kim-recipe-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/recipe-service
+    startCommand: cd services/recipe-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: RECIPE_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: recipe
+
+  - type: web
+    name: kim-billing-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/billing-integration-service
+    startCommand: cd services/billing-integration-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: BILLING_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: billing
+
+  - type: web
+    name: kim-forecasting-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/forecasting-service
+    startCommand: cd services/forecasting-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: FORECASTING_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: forecasting
+
+  - type: web
+    name: kim-expiry-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/expiry-promotion-service
+    startCommand: cd services/expiry-promotion-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: EXPIRY_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: expiry_promo
+
+  - type: web
+    name: kim-vendor-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/vendor-service
+    startCommand: cd services/vendor-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: VENDOR_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: vendor
+
+  - type: web
+    name: kim-procurement-service
+    runtime: python
+    buildCommand: pip install ./shared/api-contracts ./shared/common-utilities ./services/procurement-service
+    startCommand: cd services/procurement-service && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PROCUREMENT_DATABASE_URL
+        fromDatabase: { name: kim-postgres, property: connectionString }
+      - key: DB_SCHEMA
+        value: procurement
+
+  - type: web
+    name: kim-frontend
+    runtime: static
+    buildCommand: npm --prefix frontend install && npm --prefix frontend run build
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

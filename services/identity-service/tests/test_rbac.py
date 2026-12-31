@@ -48,7 +48,7 @@ def test_rbac_location_scoping_cook_restrictions_and_live_revocation(client: Tes
         "/api/v1/auth/register-business",
         json={
             "full_name": "Chain Owner",
-            "email": "chain@kim.test",
+            "email": "chain@kim-demo.com",
             "password": "OwnerPassword123!",
             "business_name": "Spice Chain",
             "business_type": "CHAIN",
@@ -75,10 +75,10 @@ def test_rbac_location_scoping_cook_restrictions_and_live_revocation(client: Tes
 
     # Invite Branch 1 Manager & Branch 1 Cook
     mgr = _register_and_invite_staff(
-        client, owner_token, tenant_id, "mgr1@kim.test", roles_by_name["MANAGER"]["id"], "LOCATION", [branch_1_id]
+        client, owner_token, tenant_id, "mgr1@kim-demo.com", roles_by_name["MANAGER"]["id"], "LOCATION", [branch_1_id]
     )
     cook = _register_and_invite_staff(
-        client, owner_token, tenant_id, "cook1@kim.test", roles_by_name["COOK"]["id"], "LOCATION", [branch_1_id]
+        client, owner_token, tenant_id, "cook1@kim-demo.com", roles_by_name["COOK"]["id"], "LOCATION", [branch_1_id]
     )
 
     svc_headers = _service_headers(client)
@@ -196,7 +196,7 @@ def test_privilege_escalation_prevention(client: TestClient) -> None:
         "/api/v1/auth/register-business",
         json={
             "full_name": "Owner",
-            "email": "esc-owner@kim.test",
+            "email": "esc-owner@kim-demo.com",
             "password": "OwnerPassword123!",
             "business_name": "Esc Cafe",
             "business_type": "SINGLE_RESTAURANT",
@@ -225,7 +225,7 @@ def test_privilege_escalation_prevention(client: TestClient) -> None:
 
     # Invite a BUSINESS_ADMIN (lacks tenant.update)
     b_admin = _register_and_invite_staff(
-        client, owner_token, tenant_id, "badmin@kim.test", roles["BUSINESS_ADMIN"]["id"], "TENANT", []
+        client, owner_token, tenant_id, "badmin@kim-demo.com", roles["BUSINESS_ADMIN"]["id"], "TENANT", []
     )
 
     # BUSINESS_ADMIN cannot assign BUSINESS_OWNER to anyone (escalation blocked!)

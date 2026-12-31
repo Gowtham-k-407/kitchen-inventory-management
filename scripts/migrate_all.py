@@ -1,4 +1,5 @@
 """Runs Alembic migrations (`upgrade head`) across all KIM microservices."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,9 +18,12 @@ def main() -> None:
 
     for svc in service_dirs:
         print(f"=== Migrating {svc.name} ===")
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(svc)
         res = subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
             cwd=str(svc),
+            env=env,
             check=False,
         )
         if res.returncode != 0:

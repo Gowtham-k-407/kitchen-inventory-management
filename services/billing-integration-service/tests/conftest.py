@@ -27,13 +27,16 @@ from app.db import Base, get_db  # noqa: E402
 from app.deps import get_authz_client, get_verifier  # noqa: E402
 from app.main import app  # noqa: E402
 
-_PRIV_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-_PRIV_PEM = _PRIV_KEY.private_bytes(
-    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
-).decode("utf-8")
-_PUB_PEM = _PRIV_KEY.public_key().public_bytes(
-    serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
-).decode("utf-8")
+if "_KIM_TEST_PRIV_PEM" not in os.environ:
+    _PRIV_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    os.environ["_KIM_TEST_PRIV_PEM"] = _PRIV_KEY.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode("utf-8")
+    os.environ["_KIM_TEST_PUB_PEM"] = _PRIV_KEY.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode("utf-8")
+_PRIV_PEM = os.environ["_KIM_TEST_PRIV_PEM"]
+_PUB_PEM = os.environ["_KIM_TEST_PUB_PEM"]
 
 
 def mint_test_jwt(user_id: uuid.UUID) -> str:

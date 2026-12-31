@@ -145,4 +145,4 @@ def test_forecasting_insufficient_limited_and_ml_shortage_flow(
     headers = {"Authorization": f"Bearer {mint_test_jwt(user_id)}", "X-Tenant-ID": str(tenant_id)}
     other_headers = {"Authorization": f"Bearer {mint_test_jwt(other_user)}", "X-Tenant-ID": str(other_tenant)}
     assert len(client.get("/api/v1/forecasts/runs", headers=headers).json()) == 3
-    assert client.get(f"/api/v1/forecasts/runs/{run_ml.id}", headers=other_headers).status_code == 403
+    assert client.get(f"/api/v1/forecasts/runs/{run_ml.id}", headers=other_headers).status_code == 404

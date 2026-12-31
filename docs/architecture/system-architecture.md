@@ -14,6 +14,34 @@
 | `vendor-service` | `8007` | `kim_vendor` | Vendors, pricing history, MOQ, reliability comparison |
 | `procurement-service` | `8008` | `kim_procurement` | Requisitions, purchase orders, approvals, delivery & goods receipt |
 
+## Microservices Communication Diagram
+
+```mermaid
+flowchart LR
+    SPA["React + Vite Frontend"] --> GW["API Gateway :8000"]
+    GW --> ID["Identity :8001"]
+    GW --> INV["Inventory :8002"]
+    GW --> REC["Recipe :8003"]
+    GW --> BIL["Billing :8004"]
+    GW --> FCT["Forecasting :8005"]
+    GW --> EXP["Expiry & Promo :8006"]
+    GW --> VND["Vendor :8007"]
+    GW --> PRC["Procurement :8008"]
+
+    FCT -- "GET /internal/sales" --> BIL
+    FCT -- "GET /internal/dishes" --> REC
+    FCT -- "GET /internal/stock-summary" --> INV
+
+    EXP -- "GET /internal/batches" --> INV
+    EXP -- "GET /internal/dishes" --> REC
+    EXP -- "GET /internal/sales" --> BIL
+
+    PRC -- "GET /internal/replenishments" --> FCT
+    PRC -- "GET /internal/compare" --> VND
+    PRC -- "POST /internal/batches/receive (Idempotency-Key)" --> INV
+    PRC -- "POST /internal/reliability" --> VND
+```
+
 ## Security Boundaries
 1. The API Gateway is a routing & rate-limiting entry point, **not** the sole security boundary.
 2. Every microservice independently verifies RS256 user/service JWTs via `identity-service` JWKS public keys.

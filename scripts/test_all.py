@@ -1,4 +1,5 @@
 """Runs Pytest suites across shared libraries, gateway, and all microservices."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +22,9 @@ def main() -> None:
         if not (target / "tests").exists():
             continue
         print(f"\n=== Running tests in {target.relative_to(ROOT)} ===")
-        res = subprocess.run([sys.executable, "-m", "pytest", "-v"], cwd=str(target), check=False)
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(target)
+        res = subprocess.run([sys.executable, "-m", "pytest", "-v"], cwd=str(target), env=env, check=False)
         if res.returncode != 0:
             raise SystemExit(f"Tests failed in {target.relative_to(ROOT)}")
     print("\nAll available test suites passed.")

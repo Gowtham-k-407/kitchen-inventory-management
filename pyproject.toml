@@ -19,6 +19,11 @@ members = [
     "services/identity-service",
     "services/inventory-service",
     "services/recipe-service",
+    "services/billing-integration-service",
+    "services/forecasting-service",
+    "services/expiry-promotion-service",
+    "services/vendor-service",
+    "services/procurement-service",
 ]
 
 [tool.uv.sources]
@@ -32,6 +37,11 @@ testpaths = [
     "services/identity-service/tests",
     "services/inventory-service/tests",
     "services/recipe-service/tests",
+    "services/billing-integration-service/tests",
+    "services/forecasting-service/tests",
+    "services/expiry-promotion-service/tests",
+    "services/vendor-service/tests",
+    "services/procurement-service/tests",
 ]
 pythonpath = ["."]
 asyncio_mode = "auto"

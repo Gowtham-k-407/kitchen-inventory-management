@@ -27,6 +27,7 @@ def main() -> None:
         if not (cwd / "app" / "main.py").exists():
             continue
         env = os.environ.copy()
+        env["PYTHONPATH"] = str(cwd)
         cmd = [
             sys.executable,
             "-m",

@@ -9,7 +9,7 @@ def test_cross_tenant_isolation_and_platform_admin_boundaries(client: TestClient
         "/api/v1/auth/register-business",
         json={
             "full_name": "Owner A",
-            "email": "ownera@kim.test",
+            "email": "ownera@kim-demo.com",
             "password": "Password123!",
             "business_name": "Tenant A Kitchen",
             "business_type": "SINGLE_RESTAURANT",
@@ -19,7 +19,7 @@ def test_cross_tenant_isolation_and_platform_admin_boundaries(client: TestClient
         "/api/v1/auth/register-business",
         json={
             "full_name": "Owner B",
-            "email": "ownerb@kim.test",
+            "email": "ownerb@kim-demo.com",
             "password": "Password123!",
             "business_name": "Tenant B Kitchen",
             "business_type": "SINGLE_RESTAURANT",
@@ -59,11 +59,11 @@ def test_cross_tenant_isolation_and_platform_admin_boundaries(client: TestClient
 
     # Bootstrapped PLATFORM_ADMIN can view platform tenants, but cannot modify Tenant A operational data without membership
     bootstrap_platform_admin(
-        db_session, email="platform@kim.test", full_name="Platform Admin", password="AdminPassword123!"
+        db_session, email="platform@kim-demo.com", full_name="Platform Admin", password="AdminPassword123!"
     )
     p_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "platform@kim.test", "password": "AdminPassword123!"},
+        json={"email": "platform@kim-demo.com", "password": "AdminPassword123!"},
     ).json()
     p_token = p_login["access_token"]
 

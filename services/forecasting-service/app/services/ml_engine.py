@@ -60,7 +60,7 @@ def _dow_ewma_baseline(series: pd.Series, target_dates: list[date], alpha: float
         return [0.0 for _ in target_dates]
     ewma_level = float(series.ewm(alpha=alpha, adjust=False).mean().iloc[-1])
     overall_mean = float(series.mean())
-    dow_means = series.groupby(series.index.weekday).mean().to_dict()
+    dow_means = series.groupby(series.index.day_of_week).mean().to_dict()
 
     preds: list[float] = []
     for d in target_dates:
